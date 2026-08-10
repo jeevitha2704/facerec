@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Face Recognition Attendance System</title>
+<style>
+  :root {
+    --navy: #1B2A6B; --navy-dark: #121E4F; --gold: #D9A62E;
+    --gold-light: #F1D48A; --gray: #5B5F73; --lightbg: #F4F5F9;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: var(--lightbg); color: #1A1A2E; }
+  header { background: var(--navy-dark); color: white; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header span { color: var(--gold-light); font-size: 13px; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+  .card { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+  .card h2 { margin-top: 0; font-size: 15px; color: var(--navy-dark); text-transform: uppercase; letter-spacing: 0.5px; }
+  video, img.stream { width: 100%; border-radius: 8px; background: #000; display: block; }
+  .stat-row { display: flex; gap: 14px; margin-bottom: 20px; }
+  .stat { flex: 1; background: var(--navy-dark); color: white; border-radius: 10px; padding: 16px; }
+  .stat .num { font-size: 28px; font-weight: bold; color: var(--gold); }
+  .stat .label { font-size: 12px; color: var(--gold-light); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee; }
+  th { color: var(--gray); font-size: 11px; text-transform: uppercase; }
+  .badge { padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .badge.confident { background: #C6EFCE; color: #2b6b34; }
+  .badge.ambiguous { background: #FFEB9C; color: #7a5b00; }
+  .btn { display: inline-block; background: var(--gold); color: var(--navy-dark); font-weight: 600; padding: 10px 18px; border-radius: 6px; text-decoration: none; border: none; cursor: pointer; }
+  .legend { font-size: 12px; color: var(--gray); margin-top: 8px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--gray); margin-bottom: 4px; }
+  .form-group input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; outline: none; }
+  .form-group input[type="text"]:focus { border-color: var(--navy); }
+  .form-group input[type="file"] { width: 100%; font-size: 12px; }
+  .form-group small { display: block; color: var(--gray); font-size: 10px; margin-top: 2px; }
+  .alert-success { color: #155724; background-color: #d4edda; border-color: #c3e6cb; padding: 8px; border-radius: 6px; border: 1px solid transparent; }
+  .alert-error { color: #721c24; background-color: #f8d7da; border-color: #f5c6cb; padding: 8px; border-radius: 6px; border: 1px solid transparent; }
+  .nav-links { display: flex; gap: 10px; }
+  .nav-links a { color: var(--gold-light); text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 4px; }
+  .nav-links a:hover { background: rgba(255,255,255,0.1); }
+  .nav-links a.active { background: var(--gold); color: var(--navy-dark); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Face Recognition Attendance System</h1>
+  <div class="nav-links">
+    <a href="/" class="active">Dashboard</a>
+    <a href="/enroll">Enroll</a>
+    <a href="/students">Students</a>
+    <a href="/attendance">Attendance</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="stat-row">
+    <div class="stat"><div class="num">{{ total_students }}</div><div class="label">Enrolled Students</div></div>
+    <div class="stat"><div class="num">{{ present_count }}</div><div class="label">Present Today</div></div>
+    <div class="stat"><div class="num">{{ "%.2f"|format(thresholds.confident) }}</div><div class="label">Confident Threshold</div></div>
+    <div class="stat"><div class="num">{{ "%.2f"|format(thresholds.ambiguous) }}</div><div class="label">Ambiguous Threshold</div></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Live Camera Feed</h2>
+        <img class="stream" src="{{ url_for('video_feed') }}" alt="Live camera feed">
+        <p class="legend">Green = confident match &middot; Amber = ambiguous (manual review) &middot; Red = unknown or spoof suspected</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Recent Recognitions</h2>
+        <table id="events-table">
+          <thead><tr><th>Time</th><th>Name</th><th>Score</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Quick Actions</h2>
+        <a class="btn" href="/enroll" style="display: block; text-align: center; margin-bottom: 10px;">👤 Enroll New Student</a>
+        <a class="btn" href="/students" style="display: block; text-align: center; margin-bottom: 10px;">👥 View All Students</a>
+        <a class="btn" href="/attendance" style="display: block; text-align: center; margin-bottom: 10px;">📊 View Attendance Report</a>
+        <a class="btn" href="{{ url_for('download_report') }}" style="display: block; text-align: center;">� Download Today's Excel Report</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function refreshEvents() {
+  const res = await fetch("/api/recent_events");
+  const events = await res.json();
+  const tbody = document.querySelector("#events-table tbody");
+  tbody.innerHTML = "";
+  events.forEach(ev => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${ev.time}</td><td>${ev.name}</td><td>${ev.score}</td>
+      <td><span class="badge ${ev.status}">${ev.status}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+setInterval(refreshEvents, 3000);
+refreshEvents();
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Enrolled Students - Face Recognition Attendance System</title>
+<style>
+  :root {
+    --navy: #1B2A6B; --navy-dark: #121E4F; --gold: #D9A62E;
+    --gold-light: #F1D48A; --gray: #5B5F73; --lightbg: #F4F5F9;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: var(--lightbg); color: #1A1A2E; }
+  header { background: var(--navy-dark); color: white; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header span { color: var(--gold-light); font-size: 13px; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .card { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+  .card h2 { margin-top: 0; font-size: 15px; color: var(--navy-dark); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-row { display: flex; gap: 14px; margin-bottom: 20px; }
+  .stat { flex: 1; background: var(--navy-dark); color: white; border-radius: 10px; padding: 16px; }
+  .stat .num { font-size: 28px; font-weight: bold; color: var(--gold); }
+  .stat .label { font-size: 12px; color: var(--gold-light); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #eee; }
+  th { color: var(--gray); font-size: 11px; text-transform: uppercase; background: #f8f9fa; }
+  tr:hover { background: #f8f9fa; }
+  .btn { display: inline-block; background: var(--gold); color: var(--navy-dark); font-weight: 600; padding: 8px 16px; border-radius: 6px; text-decoration: none; border: none; cursor: pointer; font-size: 12px; }
+  .btn:hover { background: var(--gold-light); }
+  .btn-danger { background: #dc3545; color: white; }
+  .btn-danger:hover { background: #c82333; }
+  .btn-sm { padding: 6px 12px; font-size: 11px; }
+  .nav-links { display: flex; gap: 10px; }
+  .nav-links a { color: var(--gold-light); text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 4px; }
+  .nav-links a:hover { background: rgba(255,255,255,0.1); }
+  .nav-links a.active { background: var(--gold); color: var(--navy-dark); }
+  .empty-state { text-align: center; padding: 40px; color: var(--gray); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+  .badge { padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; background: var(--navy); color: white; }
+  .loading { text-align: center; padding: 20px; color: var(--gray); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Face Recognition Attendance System</h1>
+  <div class="nav-links">
+    <a href="/">Dashboard</a>
+    <a href="/enroll">Enroll</a>
+    <a href="/students" class="active">Students</a>
+    <a href="/attendance">Attendance</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="stat-row">
+    <div class="stat"><div class="num" id="total-students">0</div><div class="label">Total Enrolled Students</div></div>
+    <div class="stat"><div class="num" id="total-embeddings">0</div><div class="label">Total Face Embeddings</div></div>
+  </div>
+
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+      <h2>Enrolled Students</h2>
+      <a href="/enroll" class="btn">+ Add New Student</a>
+    </div>
+    
+    <div id="loading" class="loading">Loading students...</div>
+    <div id="empty-state" class="empty-state" style="display: none;">
+      <div class="icon">👥</div>
+      <h3>No Students Enrolled</h3>
+      <p>Start by adding students to the attendance system.</p>
+      <a href="/enroll" class="btn">Enroll First Student</a>
+    </div>
+    
+    <table id="students-table" style="display: none;">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Roll Number</th>
+          <th>Name</th>
+          <th>Face Samples</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="students-tbody">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+async function loadStudents() {
+  try {
+    const res = await fetch("/api/students");
+    const students = await res.json();
+    
+    document.getElementById("loading").style.display = "none";
+    
+    if (students.length === 0) {
+      document.getElementById("empty-state").style.display = "block";
+      document.getElementById("students-table").style.display = "none";
+      document.getElementById("total-students").textContent = "0";
+      document.getElementById("total-embeddings").textContent = "0";
+      return;
+    }
+    
+    document.getElementById("empty-state").style.display = "none";
+    document.getElementById("students-table").style.display = "table";
+    
+    const tbody = document.getElementById("students-tbody");
+    tbody.innerHTML = "";
+    
+    let totalEmbeddings = 0;
+    
+    students.forEach(student => {
+      const tr = document.createElement("tr");
+      const embeddingCount = student.embedding_count || 0;
+      totalEmbeddings += embeddingCount;
+      
+      tr.innerHTML = `
+        <td><span class="badge">#${student.id}</span></td>
+        <td><strong>${student.roll_no}</strong></td>
+        <td>${student.name}</td>
+        <td>${embeddingCount} face(s)</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="deleteStudent(${student.id}, '${student.name.replace(/'/g, "\\'")}')">
+            🗑️ Delete
+          </button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+    
+    document.getElementById("total-students").textContent = students.length;
+    document.getElementById("total-embeddings").textContent = totalEmbeddings;
+    
+  } catch (err) {
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("loading").innerHTML = "Error loading students. Please refresh the page.";
+    console.error("Error loading students:", err);
+  }
+}
+
+async function deleteStudent(studentId, studentName) {
+  if (!confirm(`Are you sure you want to delete ${studentName}? This action cannot be undone and will remove all their face data and attendance records.`)) {
+    return;
+  }
+  
+  try {
+    const res = await fetch(`/api/delete_student/${studentId}`, {
+      method: "DELETE"
+    });
+    const data = await res.json();
+    
+    if (res.ok && data.success) {
+      alert(data.message);
+      loadStudents(); // Reload the table
+    } else {
+      alert(data.message || "Failed to delete student.");
+    }
+  } catch (err) {
+    alert("Network error: Failed to connect to server.");
+  }
+}
+
+// Load students when page loads
+loadStudents();
+</script>
+</body>
+</html>

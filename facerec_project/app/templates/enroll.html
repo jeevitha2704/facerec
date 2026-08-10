@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Enroll New Student - Face Recognition Attendance System</title>
+<style>
+  :root {
+    --navy: #1B2A6B; --navy-dark: #121E4F; --gold: #D9A62E;
+    --gold-light: #F1D48A; --gray: #5B5F73; --lightbg: #F4F5F9;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: var(--lightbg); color: #1A1A2E; }
+  header { background: var(--navy-dark); color: white; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header span { color: var(--gold-light); font-size: 13px; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+  .card h2 { margin-top: 0; font-size: 15px; color: var(--navy-dark); text-transform: uppercase; letter-spacing: 0.5px; }
+  video, img.stream { width: 100%; border-radius: 8px; background: #000; display: block; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--gray); margin-bottom: 4px; }
+  .form-group input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; outline: none; }
+  .form-group input[type="text"]:focus { border-color: var(--navy); }
+  .form-group input[type="file"] { width: 100%; font-size: 12px; }
+  .form-group small { display: block; color: var(--gray); font-size: 10px; margin-top: 2px; }
+  .btn { display: inline-block; background: var(--gold); color: var(--navy-dark); font-weight: 600; padding: 10px 18px; border-radius: 6px; text-decoration: none; border: none; cursor: pointer; }
+  .btn:hover { background: var(--gold-light); }
+  .btn-full { width: 100%; }
+  .btn-secondary { background: var(--navy); color: white; }
+  .btn-secondary:hover { background: var(--navy-dark); }
+  .alert-success { color: #155724; background-color: #d4edda; border-color: #c3e6cb; padding: 8px; border-radius: 6px; border: 1px solid transparent; }
+  .alert-error { color: #721c24; background-color: #f8d7da; border-color: #f5c6cb; padding: 8px; border-radius: 6px; border: 1px solid transparent; }
+  .nav-links { display: flex; gap: 10px; }
+  .nav-links a { color: var(--gold-light); text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 4px; }
+  .nav-links a:hover { background: rgba(255,255,255,0.1); }
+  .nav-links a.active { background: var(--gold); color: var(--navy-dark); }
+  .captured-preview { margin-top: 15px; border: 2px dashed var(--gold); padding: 10px; border-radius: 8px; text-align: center; }
+  .captured-preview img { max-width: 200px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Face Recognition Attendance System</h1>
+  <div class="nav-links">
+    <a href="/">Dashboard</a>
+    <a href="/enroll" class="active">Enroll</a>
+    <a href="/students">Students</a>
+    <a href="/attendance">Attendance</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Live Camera Feed</h2>
+        <img class="stream" src="{{ url_for('raw_camera_feed') }}" alt="Live camera feed">
+        <p style="font-size: 12px; color: var(--gray); margin-top: 8px;">Position your face clearly in the camera frame for best results</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Register New Student</h2>
+        <form id="enroll-form">
+          <div class="form-group">
+            <label for="roll-no">Roll Number / Reg No</label>
+            <input type="text" id="roll-no" name="roll_no" placeholder="e.g. 22CS103" required>
+          </div>
+          <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" placeholder="e.g. Aditya" required>
+          </div>
+          
+          <div style="border-top: 1px dashed #ddd; margin: 15px 0; padding-top: 10px;">
+            <label style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--gray); margin-bottom: 8px;">Option A: Capture from Live Webcam</label>
+            <button type="button" id="btn-capture" class="btn btn-full btn-secondary">📸 Capture Face</button>
+          </div>
+          
+          <div id="captured-section" class="captured-preview" style="display: none;">
+            <p style="font-size: 12px; color: var(--gray); margin-bottom: 8px;">Captured Face Preview:</p>
+            <img id="captured-image" src="" alt="Captured face">
+            <button type="button" id="btn-submit-capture" class="btn btn-full" style="margin-top: 10px;">✅ Register This Face</button>
+            <button type="button" id="btn-recapture" class="btn btn-full btn-secondary" style="margin-top: 5px;">🔄 Recapture</button>
+          </div>
+          
+          <div style="border-top: 1px dashed #ddd; margin: 15px 0; padding-top: 10px;">
+            <label style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--gray); margin-bottom: 8px;">Option B: Upload Face Photos</label>
+            <div class="form-group">
+              <input type="file" id="photos" name="photos" accept="image/*" multiple>
+              <small>Select one or more clear front-facing photos</small>
+            </div>
+            <button type="submit" class="btn btn-full" style="margin-top: 5px;">📤 Upload & Register</button>
+          </div>
+        </form>
+        <div id="message" style="margin-top: 10px; font-size: 13px; font-weight: 500; display: none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let capturedImageData = null;
+
+const enrollForm = document.getElementById("enroll-form");
+const messageDiv = document.getElementById("message");
+const btnCapture = document.getElementById("btn-capture");
+const capturedSection = document.getElementById("captured-section");
+const capturedImage = document.getElementById("captured-image");
+const btnSubmitCapture = document.getElementById("btn-submit-capture");
+const btnRecapture = document.getElementById("btn-recapture");
+
+function showMessage(text, isError = false) {
+  messageDiv.style.display = "block";
+  messageDiv.className = isError ? "alert-error" : "alert-success";
+  messageDiv.style.color = "";
+  messageDiv.style.backgroundColor = "";
+  messageDiv.style.border = "";
+  messageDiv.innerText = text;
+}
+
+// File upload submission
+enrollForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const rollNo = document.getElementById("roll-no").value.trim();
+  const name = document.getElementById("name").value.trim();
+  const photosInput = document.getElementById("photos");
+  
+  if (!rollNo || !name) {
+    showMessage("Please fill in Roll Number and Full Name.", true);
+    return;
+  }
+  
+  if (photosInput.files.length === 0) {
+    showMessage("Please select at least one photo or use the capture option.", true);
+    return;
+  }
+  
+  showMessage("Processing photos, please wait...", false);
+  
+  const formData = new FormData();
+  formData.append("roll_no", rollNo);
+  formData.append("name", name);
+  for (let file of photosInput.files) {
+    formData.append("photos", file);
+  }
+  
+  try {
+    const res = await fetch("/api/register_student", {
+      method: "POST",
+      body: formData
+    });
+    const data = await res.json();
+    
+    if (res.ok && data.success) {
+      showMessage(data.message, false);
+      enrollForm.reset();
+      setTimeout(() => {
+        window.location.href = "/students";
+      }, 2000);
+    } else {
+      showMessage(data.message || "An error occurred.", true);
+    }
+  } catch (err) {
+    showMessage("Network error: Failed to connect to server.", true);
+  }
+});
+
+// Capture from camera
+btnCapture.addEventListener("click", async () => {
+  const rollNo = document.getElementById("roll-no").value.trim();
+  const name = document.getElementById("name").value.trim();
+  
+  if (!rollNo || !name) {
+    showMessage("Please fill in Roll Number and Full Name first.", true);
+    return;
+  }
+  
+  showMessage("Capturing from webcam, please stand still...", false);
+  
+  try {
+    // Create a temporary image to capture from the video feed
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = "{{ url_for('raw_camera_feed') }}";
+    
+    // Since we can't directly capture from MJPEG stream, we'll use the server-side capture
+    const formData = new FormData();
+    formData.append("roll_no", rollNo);
+    formData.append("name", name);
+    
+    const res = await fetch("/api/capture_from_camera", {
+      method: "POST",
+      body: formData
+    });
+    const data = await res.json();
+    
+    if (res.ok && data.success) {
+      // Display the captured image
+      capturedImageData = data.image_data;
+      capturedImage.src = "data:image/jpeg;base64," + data.image_data;
+      capturedSection.style.display = "block";
+      btnCapture.style.display = "none";
+      showMessage("Face captured successfully! Click 'Register This Face' to complete enrollment.", false);
+    } else {
+      showMessage(data.message || "Failed to capture face.", true);
+    }
+  } catch (err) {
+    showMessage("Network error: Failed to connect to server.", true);
+  }
+});
+
+// Submit captured face
+btnSubmitCapture.addEventListener("click", async () => {
+  if (!capturedImageData) {
+    showMessage("No captured face to register.", true);
+    return;
+  }
+  
+  const rollNo = document.getElementById("roll-no").value.trim();
+  const name = document.getElementById("name").value.trim();
+  
+  showMessage("Registering captured face...", false);
+  
+  const formData = new FormData();
+  formData.append("roll_no", rollNo);
+  formData.append("name", name);
+  formData.append("image_data", capturedImageData);
+  
+  try {
+    const res = await fetch("/api/capture_enroll", {
+      method: "POST",
+      body: formData
+    });
+    const data = await res.json();
+    
+    if (res.ok && data.success) {
+      showMessage(data.message, false);
+      enrollForm.reset();
+      capturedSection.style.display = "none";
+      btnCapture.style.display = "inline-block";
+      capturedImageData = null;
+      setTimeout(() => {
+        window.location.href = "/students";
+      }, 2000);
+    } else {
+      showMessage(data.message || "An error occurred.", true);
+    }
+  } catch (err) {
+    showMessage("Network error: Failed to connect to server.", true);
+  }
+});
+
+// Recapture
+btnRecapture.addEventListener("click", () => {
+  capturedSection.style.display = "none";
+  btnCapture.style.display = "inline-block";
+  capturedImageData = null;
+  messageDiv.style.display = "none";
+});
+</script>
+</body>
+</html>
